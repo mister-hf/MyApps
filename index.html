@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Câlin">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Lumière câlin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=Fraunces:opsz,wght@9..144,500&display=swap" rel="stylesheet">
+<style>
+/* Plan : un écran plein de lumière chaude, un panneau de réglages en bas qui s'efface tout seul. */
+:root{--bg:#000;--ink:#fbe9d6;--mut:#d3b498;--line:rgba(255,230,200,.22);--panel:rgba(16,8,5,.78);--acc:#ffa24a;--disp:"Fraunces",Georgia,serif;--body:"DM Sans",system-ui,sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:#6b5546;font-family:var(--disp);font-size:20px}
+</style>
+<style>
+#panel{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:14px;transition:opacity .5s,transform .5s}
+#panel.off{opacity:0;transform:translateY(24px);pointer-events:none}
+h1{margin:0;font:500 22px/1.2 var(--disp)}
+.row{display:flex;flex-direction:column;gap:6px}
+.lab{font-size:13px;color:var(--mut)}
+.seg{display:flex;gap:6px}
+.seg button,.act{flex:1;min-height:44px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;font:inherit;cursor:pointer}
+.seg button.on,.act.on{background:var(--acc);border-color:var(--acc);color:#1b0c04;font-weight:600}
+#panel{max-height:88%;overflow-y:auto}
+.sw{display:flex;gap:10px}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.sw button.on{border-color:#fff}
+input[type=range]{width:100%;min-height:32px;accent-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.acts{display:flex;gap:6px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="fin">Minuteur terminé. Touche l'écran pour rallumer.</div>
+
+<div id="panel">
+  <h1>Lumière câlin</h1>
+  <div class="row"><span class="lab">Ambiance</span>
+    <div class="seg" id="g-mode">
+      <button data-v="bougie">Bougie</button>
+      <button data-v="cheminee">Cheminée</button>
+      <button data-v="fixe">Fixe</button>
+    </div>
+  </div>
+  <div class="row"><span class="lab">Couleur</span><div class="sw" id="g-col"></div></div>
+  <div class="row"><label class="lab" for="bright">Luminosité</label><input id="bright" type="range" min="5" max="100" value="60"></div>
+  <div class="row"><label class="lab" for="flick">Vacillement</label><input id="flick" type="range" min="0" max="100" value="50"></div>
+  <div class="row"><span class="lab" id="bpmlab">Pulsation sur la musique : tempo non réglé</span>
+    <div class="acts">
+      <button class="act" id="tap" type="button">Taper le tempo</button>
+      <button class="act" id="half" type="button" aria-pressed="false">Lent (÷2)</button>
+    </div>
+  </div>
+  <div class="row"><label class="lab" for="pulse">Intensité de la pulsation</label><input id="pulse" type="range" min="0" max="100" value="25"></div>
+  <div class="row"><span class="lab" id="miclab">Réaction au son (micro)</span>
+    <div class="acts">
+      <button class="act" id="mic" type="button" aria-pressed="false">Activer le micro</button>
+    </div>
+  </div>
+  <div class="row"><label class="lab" for="sound">Intensité de la réaction au son</label><input id="sound" type="range" min="0" max="100" value="30"></div>
+  <div class="row"><span class="lab">Extinction automatique</span>
+    <div class="seg" id="g-timer">
+      <button data-v="0">Jamais</button>
+      <button data-v="15">15 min</button>
+      <button data-v="30">30 min</button>
+      <button data-v="60">1 h</button>
+    </div>
+  </div>
+  <div class="acts">
+    <button class="act" id="fs" type="button">Plein écran</button>
+    <button class="act" id="hide" type="button">Masquer</button>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const COLORS={ambre:[255,138,31],rouge:[255,40,24],rose:[255,79,139],violet:[138,59,255],chaud:[255,205,140]};
+const s={mode:'bougie',color:'ambre',bright:60,flick:50,timer:0,pulse:25,half:false,sound:30};
+try{Object.assign(s,JSON.parse(localStorage.getItem('lumiere-calin')||'{}'))}catch(e){}
+if(!COLORS[s.color])s.color='ambre';
+function save(){try{localStorage.setItem('lumiere-calin',JSON.stringify(s))}catch(e){}}
+
+/* Réglages */
+const swBox=$('#g-col');
+for(const k in COLORS){
+  const b=document.createElement('button');
+  b.type='button';b.dataset.v=k;b.title=k;b.setAttribute('aria-label','Couleur '+k);
+  b.style.background='rgb('+COLORS[k].join(',')+')';
+  swBox.appendChild(b);
+}
+function mark(box,val){
+  box.querySelectorAll('button').forEach(b=>{
+    const on=b.dataset.v===String(val);
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+  });
+}
+function sync(){mark($('#g-mode'),s.mode);mark(swBox,s.color);mark($('#g-timer'),s.timer);$('#bright').value=s.bright;$('#flick').value=s.flick;$('#pulse').value=s.pulse;$('#sound').value=s.sound;
+  $('#half').classList.toggle('on',s.half);$('#half').setAttribute('aria-pressed',s.half)}
+let endAt=0,ended=false;
+function armTimer(){endAt=s.timer?performance.now()+s.timer*60000:0;ended=false;$('#fin').style.display='none'}
+$('#g-mode').onclick=e=>{const v=e.target.dataset.v;if(v){s.mode=v;sync();save()}};
+swBox.onclick=e=>{const v=e.target.dataset.v;if(v){s.color=v;sync();save()}};
+$('#g-timer').onclick=e=>{const v=e.target.dataset.v;if(v!==undefined){s.timer=+v;armTimer();sync();save()}};
+$('#bright').oninput=e=>{s.bright=+e.target.value;save()};
+$('#flick').oninput=e=>{s.flick=+e.target.value;save()};
+$('#pulse').oninput=e=>{s.pulse=+e.target.value;save()};
+$('#sound').oninput=e=>{s.sound=+e.target.value;save()};
+
+/* Réaction au son : on écoute les basses via le micro, enveloppe lissée pour rester douce */
+let micCtx=null,micStream=null,an=null,fbuf=null,micOn=false,env=0,peak=0.05;
+function syncMic(){
+  const b=$('#mic');b.classList.toggle('on',micOn);b.setAttribute('aria-pressed',micOn);
+  b.textContent=micOn?'Micro actif (toucher pour couper)':'Activer le micro';
+}
+async function micStart(){
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const AC=window.AudioContext||window.webkitAudioContext;
+    micCtx=new AC();await micCtx.resume();
+    an=micCtx.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=0.6;
+    micCtx.createMediaStreamSource(micStream).connect(an);
+    fbuf=new Uint8Array(an.frequencyBinCount);
+    micOn=true;$('#miclab').textContent='Réaction au son (micro)';
+  }catch(e){
+    micOn=false;$('#miclab').textContent='Micro refusé ou indisponible : autorise-le dans les réglages de Safari.';
+  }
+  syncMic();
+}
+function micStop(){
+  try{micStream&&micStream.getTracks().forEach(t=>t.stop());micCtx&&micCtx.close()}catch(e){}
+  micOn=false;env=0;syncMic();
+}
+$('#mic').onclick=()=>{micOn?micStop():micStart()};
+function soundLevel(){
+  an.getByteFrequencyData(fbuf);
+  let sum=0;for(let i=1;i<=5;i++)sum+=fbuf[i];
+  const e=sum/5/255;
+  peak=Math.max(e,peak*0.998,0.05);
+  const norm=Math.min(1,e/peak);
+  env+=(norm-env)*(norm>env?0.35:0.06);
+  return env;
+}
+$('#half').onclick=()=>{s.half=!s.half;sync();save();bpmText()};
+
+/* Tempo tapé à la main : la lumière respire au rythme, le pic tombe sur le dernier tap */
+let taps=[],bpm=0,beatRef=0;
+function bpmText(){
+  $('#bpmlab').textContent=bpm?'Pulsation sur la musique : '+Math.round(bpm*(s.half?0.5:1))+' battements/min':'Pulsation sur la musique : tempo non réglé';
+}
+$('#tap').addEventListener('pointerdown',()=>{
+  const now=performance.now();
+  if(taps.length&&now-taps[taps.length-1]>2000)taps=[];
+  taps.push(now);taps=taps.slice(-7);
+  beatRef=now;
+  if(taps.length>=2){
+    const gaps=[];for(let i=1;i<taps.length;i++)gaps.push(taps[i]-taps[i-1]);
+    const avg=gaps.reduce((a,b)=>a+b,0)/gaps.length;
+    bpm=Math.max(40,Math.min(200,60000/avg));
+    bpmText();
+  }
+});
+
+/* Panneau qui s'efface */
+const panel=$('#panel');let hideT;
+function showPanel(){panel.classList.remove('off');clearTimeout(hideT);hideT=setTimeout(()=>panel.classList.add('off'),6000)}
+panel.addEventListener('pointerdown',showPanel);
+$('#hide').onclick=()=>{clearTimeout(hideT);panel.classList.add('off')};
+$('#cv').addEventListener('pointerdown',()=>{
+  if(ended){armTimer();showPanel();return}
+  panel.classList.contains('off')?showPanel():(clearTimeout(hideT),panel.classList.add('off'));
+});
+$('#fin').addEventListener('pointerdown',()=>{armTimer();showPanel()});
+
+/* Écran allumé et plein écran, si le navigateur les accepte */
+let wl=null;
+async function keepAwake(){try{if('wakeLock' in navigator)wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+addEventListener('pointerdown',keepAwake,{once:true});
+const fsBtn=$('#fs');
+if(!document.documentElement.requestFullscreen)fsBtn.style.display='none';
+fsBtn.onclick=()=>{
+  try{
+    const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+    if(p&&p.catch)p.catch(()=>{});
+  }catch(e){}
+};
+
+/* Lumière */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let w=0,h=0;
+function resize(){w=Math.max(60,Math.ceil(innerWidth/4));h=Math.max(60,Math.ceil(innerHeight/4));cv.width=w;cv.height=h}
+addEventListener('resize',resize);resize();
+
+function n(t,seed){return (Math.sin(t+seed)+Math.sin(t*1.9+seed*1.7)+0.6*Math.sin(t*3.7+seed*2.3))/2.6}
+function rgba(c,k,a){return 'rgba('+Math.min(255,c[0]*k)+','+Math.min(255,c[1]*k)+','+Math.min(255,c[2]*k)+','+a+')'}
+let gust=0,gustTarget=0;
+
+function frame(now){
+  const t=now/1000,c=COLORS[s.color],b=s.bright/100,f=s.flick/100;
+  let fade=1;
+  if(endAt){
+    const rem=endAt-now;
+    if(rem<=0&&!ended){ended=true;$('#fin').style.display='flex'}
+    fade=Math.max(0,Math.min(1,rem/20000));
+  }
+  if(ended){ctx.globalCompositeOperation='source-over';ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);requestAnimationFrame(frame);return}
+
+  if(Math.random()<0.03)gustTarget=Math.random()*2-1;
+  gust+=(gustTarget-gust)*0.12;
+  let level=b*fade;
+  if(s.mode!=='fixe')level*=1+f*(0.22*n(t*2.2,1)+0.3*gust);
+  if(bpm&&s.pulse>0){
+    const per=60000/(bpm*(s.half?0.5:1));
+    const x=(((now-beatRef)%per)+per)%per/per;
+    const p=0.5+0.5*Math.cos(2*Math.PI*x);
+    level*=1-(s.pulse/100)*0.6*(1-p);
+  }
+  if(micOn&&s.sound>0){
+    const e=soundLevel();
+    level*=1-(s.sound/100)*0.6*(1-e);
+  }
+  level=Math.max(0,level);
+
+  ctx.globalCompositeOperation='source-over';
+  if(s.mode==='fixe'){
+    ctx.fillStyle=rgba(c,level*0.9,1);ctx.fillRect(0,0,w,h);
+  }else if(s.mode==='bougie'){
+    ctx.fillStyle=rgba(c,level*0.22,1);ctx.fillRect(0,0,w,h);
+    const cx=w/2+f*w*0.02*n(t*1.3,4),cy=h*0.6+f*h*0.03*n(t*2.1,9),r=h*(0.8+0.06*f*n(t*1.7,6));
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,rgba(c,level*1.15,1));
+    g.addColorStop(0.35,rgba(c,level*0.8,1));
+    g.addColorStop(1,rgba(c,level*0.12,1));
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  }else{
+    ctx.fillStyle=rgba(c,level*0.14,1);ctx.fillRect(0,0,w,h);
+    ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<6;i++){
+      const x=w*(0.1+0.16*i+0.07*f*n(t*0.9,i*3));
+      const y=h*(0.95-0.3*(0.5+0.5*Math.abs(n(t*(1+0.25*f)*1.4,i*5)))*(0.6+0.4*f+0.2));
+      const r=h*(0.5+0.12*f*n(t*2.2,i*7));
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,rgba(c,level*0.9,0.75));
+      g.addColorStop(1,rgba(c,level*0.3,0));
+      ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+sync();armTimer();showPanel();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
