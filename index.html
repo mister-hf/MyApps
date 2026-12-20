@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lumière câlin</title>
+<title>Ambiance</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Lumière">
+<meta name="apple-mobile-web-app-title" content="Ambiance">
 <meta name="theme-color" content="#000000">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
@@ -38,6 +38,10 @@ h1{margin:0;font:500 22px/1.2 var(--disp)}
 input[type=range]{width:100%;min-height:32px;accent-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .acts{display:flex;gap:6px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.x{flex:none;width:44px;height:44px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:50%;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+#g-mode{flex-wrap:wrap}
+#g-mode button{flex:1 1 30%}
 </style>
 </head>
 <body>
@@ -45,12 +49,14 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2
 <div id="fin">Minuteur terminé. Touche l'écran pour rallumer.</div>
 
 <div id="panel">
-  <h1>Lumière câlin</h1>
-  <div class="row"><span class="lab">Ambiance</span>
+  <div class="hd"><h1>Ambiance</h1><button class="x" id="hide" type="button" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+  <div class="row"><span class="lab">Style</span>
     <div class="seg" id="g-mode">
       <button data-v="bougie">Bougie</button>
       <button data-v="cheminee">Cheminée</button>
-      <button data-v="fixe">Fixe</button>
+      <button data-v="fixe">Écran</button>
+      <button data-v="feu">Feu follet</button>
+      <button data-v="etoiles">Étoiles</button>
     </div>
   </div>
   <div class="row"><span class="lab">Couleur</span><div class="sw" id="g-col"></div></div>
@@ -71,9 +77,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2
       <button data-v="60">1 h</button>
     </div>
   </div>
-  <div class="acts">
+  <div class="acts" id="fsrow">
     <button class="act" id="fs" type="button">Plein écran</button>
-    <button class="act" id="hide" type="button">Masquer</button>
   </div>
 </div>
 
@@ -83,6 +88,7 @@ const COLORS={ambre:[255,138,31],rouge:[255,40,24],rose:[255,79,139],violet:[138
 const s={mode:'bougie',color:'ambre',bright:60,flick:50,timer:0,pulse:25,half:false};
 try{Object.assign(s,JSON.parse(localStorage.getItem('lumiere-calin')||'{}'))}catch(e){}
 if(!COLORS[s.color])s.color='ambre';
+if(!['bougie','cheminee','fixe','feu','etoiles'].includes(s.mode))s.mode='bougie';
 function save(){try{localStorage.setItem('lumiere-calin',JSON.stringify(s))}catch(e){}}
 
 /* Réglages */
@@ -103,7 +109,7 @@ function sync(){mark($('#g-mode'),s.mode);mark(swBox,s.color);mark($('#g-timer')
   $('#half').classList.toggle('on',s.half);$('#half').setAttribute('aria-pressed',s.half)}
 let endAt=0,ended=false;
 function armTimer(){endAt=s.timer?performance.now()+s.timer*60000:0;ended=false;$('#fin').style.display='none'}
-$('#g-mode').onclick=e=>{const v=e.target.dataset.v;if(v){s.mode=v;sync();save()}};
+$('#g-mode').onclick=e=>{const v=e.target.dataset.v;if(v){s.mode=v;setSc();sync();save()}};
 swBox.onclick=e=>{const v=e.target.dataset.v;if(v){s.color=v;sync();save()}};
 $('#g-timer').onclick=e=>{const v=e.target.dataset.v;if(v!==undefined){s.timer=+v;armTimer();sync();save()}};
 $('#bright').oninput=e=>{s.bright=+e.target.value;save()};
@@ -178,7 +184,7 @@ keepAwake();
 
 /* Plein écran (bureau et Android ; sur iPhone, c'est l'installation sur l'écran d'accueil qui s'en charge) */
 const fsBtn=$('#fs');
-if(!document.documentElement.requestFullscreen)fsBtn.style.display='none';
+if(!document.documentElement.requestFullscreen)$('#fsrow').style.display='none';
 fsBtn.onclick=()=>{
   try{
     const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
@@ -188,13 +194,69 @@ fsBtn.onclick=()=>{
 
 /* Lumière */
 const cv=$('#cv'),ctx=cv.getContext('2d');
-let w=0,h=0;
-function resize(){w=Math.max(60,Math.ceil(innerWidth/4));h=Math.max(60,Math.ceil(innerHeight/4));cv.width=w;cv.height=h}
+let w=0,h=0,sc=4;
+function resize(){w=Math.max(60,Math.ceil(innerWidth/sc));h=Math.max(60,Math.ceil(innerHeight/sc));cv.width=w;cv.height=h}
+function setSc(){const ns=s.mode==='etoiles'?2:4;if(ns!==sc){sc=ns;resize()}}
 addEventListener('resize',resize);resize();
 
 function n(t,seed){return (Math.sin(t+seed)+Math.sin(t*1.9+seed*1.7)+0.6*Math.sin(t*3.7+seed*2.3))/2.6}
 function rgba(c,k,a){return 'rgba('+Math.min(255,c[0]*k)+','+Math.min(255,c[1]*k)+','+Math.min(255,c[2]*k)+','+a+')'}
 let gust=0,gustTarget=0;
+
+/* Feu follet : des lueurs qui errent doucement et laissent une traînée */
+function drawFeu(t,c,level,f){
+  ctx.fillStyle=rgba(c,level*0.05,1);ctx.fillRect(0,0,w,h);
+  ctx.globalCompositeOperation='lighter';
+  const sp=0.25+0.6*f,core=[(c[0]+255)/2,(c[1]+255)/2,(c[2]+255)/2];
+  for(let i=0;i<5;i++){
+    const life=0.65+0.35*n(t*0.6+i*2,i*13);
+    for(let k=0;k<12;k++){
+      const tt=t-k*0.09;
+      const x=w*(0.5+0.42*n(tt*sp*0.8,i*7.1)),y=h*(0.5+0.4*n(tt*sp*0.7,i*3.3+5));
+      const q=1-k/12;
+      const r=h*(0.02+0.07*q*q)*(1+0.15*n(t*3,i));
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,rgba(k?c:core,level*1.1,0.9*q*q*life));
+      g.addColorStop(1,rgba(c,level*0.3,0));
+      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+  }
+}
+
+/* Étoiles filantes : ciel qui scintille, une étoile file de temps en temps */
+const STARS=(()=>{let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;const a=[];for(let i=0;i<140;i++)a.push({x:rnd(),y:rnd()*0.95,s:0.4+rnd()*0.6,p:rnd()*6.28,v:0.6+rnd()*1.8});return a})();
+let shots=[],lastT=0,nextShot=0;
+function drawEtoiles(now,t,c,level,f){
+  const dt=Math.min(0.1,Math.max(0,(now-lastT)/1000));lastT=now;
+  ctx.fillStyle=rgba(c,level*0.05,1);ctx.fillRect(0,0,w,h);
+  const lv=Math.min(1,level),col=[(c[0]+510)/3,(c[1]+510)/3,(c[2]+510)/3].map(Math.round).join(',');
+  for(const st of STARS){
+    const a=Math.min(1,1.6*lv*st.s*(0.55+0.45*Math.sin(t*st.v+st.p)));
+    ctx.fillStyle='rgba('+col+','+a+')';
+    const z=st.s>0.9?2:1;
+    ctx.fillRect(Math.floor(st.x*w),Math.floor(st.y*h),z,z);
+  }
+  if(now>nextShot&&shots.length<6){
+    const dir=Math.random()<0.5?-1:1,ang=0.35+Math.random()*0.35;
+    shots.push({x:w*(dir<0?0.3+Math.random()*0.8:Math.random()*0.7),y:h*Math.random()*0.45,dx:dir*Math.cos(ang),dy:Math.sin(ang),len:w*(0.18+Math.random()*0.2),sp:w*(0.9+Math.random()*0.8),d:0,max:w*(0.8+Math.random()*0.8)});
+    nextShot=now+(1200+Math.random()*3500)/(0.3+1.4*f);
+  }
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  shots=shots.filter(q=>{
+    q.d+=q.sp*dt;
+    const life=q.d/q.max;if(life>=1)return false;
+    const hx=q.x+q.dx*q.d,hy=q.y+q.dy*q.d,L=Math.min(q.len,q.d),tx=hx-q.dx*L,ty=hy-q.dy*L;
+    const a=Math.min(1,1.4*lv)*Math.sin(Math.PI*life);
+    const g=ctx.createLinearGradient(tx,ty,hx,hy);
+    g.addColorStop(0,'rgba('+col+',0)');g.addColorStop(1,'rgba('+col+','+a+')');
+    ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(hx,hy);ctx.stroke();
+    const r=3.5,gg=ctx.createRadialGradient(hx,hy,0,hx,hy,r);
+    gg.addColorStop(0,'rgba('+col+','+a+')');gg.addColorStop(1,'rgba('+col+',0)');
+    ctx.fillStyle=gg;ctx.fillRect(hx-r,hy-r,2*r,2*r);
+    return true;
+  });
+}
 
 function frame(now){
   const t=now/1000,c=COLORS[s.color],b=s.bright/100,f=s.flick/100;
@@ -209,7 +271,7 @@ function frame(now){
   if(Math.random()<0.03)gustTarget=Math.random()*2-1;
   gust+=(gustTarget-gust)*0.12;
   let level=b*fade;
-  if(s.mode!=='fixe')level*=1+f*(0.22*n(t*2.2,1)+0.3*gust);
+  if(s.mode==='bougie'||s.mode==='cheminee')level*=1+f*(0.22*n(t*2.2,1)+0.3*gust);
   if(bpm&&s.pulse>0){
     const per=60000/(bpm*(s.half?0.5:1));
     const x=(((now-beatRef)%per)+per)%per/per;
@@ -229,6 +291,10 @@ function frame(now){
     g.addColorStop(0.35,rgba(c,level*0.8,1));
     g.addColorStop(1,rgba(c,level*0.12,1));
     ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  }else if(s.mode==='feu'){
+    drawFeu(t,c,level,f);
+  }else if(s.mode==='etoiles'){
+    drawEtoiles(now,t,c,level,f);
   }else{
     ctx.fillStyle=rgba(c,level*0.14,1);ctx.fillRect(0,0,w,h);
     ctx.globalCompositeOperation='lighter';
@@ -245,7 +311,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
-sync();armTimer();showPanel();requestAnimationFrame(frame);
+sync();armTimer();showPanel();setSc();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
